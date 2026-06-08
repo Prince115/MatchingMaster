@@ -16,7 +16,6 @@ public class InventoryController : Controller
         _db = db;
     }
 
-    // LIST
     public async Task<IActionResult> Index(string? search, TransactionType? type, int? catalogueId, int page = 1, int pageSize = 10)
     {
         var query = _db.InventoryTransactions

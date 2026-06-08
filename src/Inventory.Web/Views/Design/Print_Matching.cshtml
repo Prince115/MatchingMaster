@@ -97,7 +97,7 @@
 					<tr class="">
 						<th class="text-theme">Plate Name</th>
 						<th class="text-theme text-center"></th>
-						@foreach (var vMatchingNo in vMatchingNoList)
+						@foreach (var vMatchingNo in vMatchingNoList.OrderBy(a=>a.MatchingNo))
 						{
 							<th class="text-theme">M-@vMatchingNo.MatchingNo</th>
 						}
@@ -107,13 +107,13 @@
 					@{
 						int i = 0;
 					}
-					@foreach (var item in vPlateList)
+					@foreach (var item in vPlateList.OrderBy(a => a.PlateNo))
 					{
 						i++;
 						<tr>
 							<td class="text-theme">@item.PlateName</td>
 							<td class="text-theme text-center">@i</td>
-							@foreach (var vMatchingNo in vMatchingNoList)
+							@foreach (var vMatchingNo in vMatchingNoList.OrderBy(a => a.MatchingNo))
 							{
 								<td class="text-theme">@vMatchingList.Where(x=>x.MatchingNo == vMatchingNo.MatchingNo && x.DesignPlateId == item.DesignPlateId).FirstOrDefault()?.Colour</td>
 							}
