@@ -17,6 +17,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Party> Party => Set<Party>();
     public DbSet<ProgramEntry> Program => Set<ProgramEntry>();
     public DbSet<ProgramMatching> ProgramMatchings => Set<ProgramMatching>();
+    public DbSet<CompanyProfile> CompanyProfile => Set<CompanyProfile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -75,8 +75,8 @@
 				</div>
 
 				<div class="col-md-4">
-					<label class="form-label fw-semibold">Main Cut</label>
-					<input asp-for="MainCut" type="number" class="form-control" placeholder="Enter Main Cut" />
+					<label class="form-label fw-semibold">Cut</label>
+					<input asp-for="MainCut" type="number" class="form-control" placeholder="Enter Cut" />
 					<span asp-validation-for="MainCut" class="text-danger"></span>
 				</div>
 
@@ -129,6 +129,21 @@
 						<img src="~/uploads/programs/@Model.PhotoFileName" style="max-height:120px;" class="img-thumbnail" />
 					</div>
 				}
+			</div>
+
+			<div class="row mb-3">
+				<div class="col-4">
+					<label asp-for="Agent" class="form-label fw-semibold">Agent</label>
+					<input asp-for="Agent" class="form-control" placeholder="Agent name" />
+				</div>
+				<div class="col-4">
+					<label asp-for="TotalMeter" class="form-label fw-semibold">Total Meter</label>
+					<input asp-for="TotalMeter" class="form-control" placeholder="0.00" />
+				</div>
+				<div class="col-4">
+					<label asp-for="Sticker" class="form-label fw-semibold">Sticker</label>
+					<input asp-for="Sticker" class="form-control" placeholder="Sticker" />
+				</div>
 			</div>
 
 			<div class="row mb-3">

@@ -16,6 +16,9 @@ namespace Inventory.Domain.ViewModels
         public string? Quality { get; set; }
         public string? Fold { get; set; }
         public string? Finishing { get; set; }
+        public string? Agent { get; set; }
+        public decimal? TotalMeter { get; set; }
+        public string? Sticker { get; set; }
         public string? Remarks { get; set; }
         public string? Rate { get; set; }
         public DateOnly Date { get; set; }

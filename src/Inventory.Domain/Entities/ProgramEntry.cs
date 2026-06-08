@@ -19,6 +19,9 @@ namespace Inventory.Domain.Entities
         public string? Fold { get; set; }
         public string? Finishing { get; set; }
         public int? Quantity { get; set; }
+        public string? Agent { get; set; }
+        public decimal? TotalMeter { get; set; }
+        public string? Sticker { get; set; }
         public string? Remarks { get; set; }
         public int? Round { get; set; }
         public string? Rate { get; set; }

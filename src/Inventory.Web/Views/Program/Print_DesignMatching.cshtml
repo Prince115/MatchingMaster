@@ -20,7 +20,7 @@
 @section styles {
 	<style>
 		.text-theme {
-			color: #c0544b !important
+			color: var(--theme-color) !important
 		}
 
 		/* Hide controls when printing */
@@ -42,9 +42,10 @@
 </div>
 
 <div id="printContainer" class="row">
+	<partial name="_LetterheadPartial" />
 	@foreach (var vDesign in vDesignList)
 	{
-		<div class="col-12">
+		<div class="col-12" style="display:none;">
 			<table class="table table-borderless align-middle text-center" style="width: 100%;">
 				<tr>
 

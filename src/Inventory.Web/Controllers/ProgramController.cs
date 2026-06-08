@@ -48,6 +48,9 @@ namespace Inventory.Web.Controllers
                     x.Fold,
                     x.Finishing,
                     x.Quantity,
+                    x.Agent,
+                    x.TotalMeter,
+                    x.Sticker,
                     x.Remarks,
                     x.Round,
                     x.Rate
@@ -96,6 +99,9 @@ namespace Inventory.Web.Controllers
                 Fold = p.Fold,
                 Finishing = p.Finishing,
                 Quantity = p.Quantity,
+                Agent = p.Agent,
+                TotalMeter = p.TotalMeter,
+                Sticker = p.Sticker,
                 Remarks = p.Remarks,
                 Round = p.Round,
                 Rate = p.Rate,
@@ -155,6 +161,9 @@ namespace Inventory.Web.Controllers
                     Fold = program.Fold,
                     Finishing = program.Finishing,
                     Quantity = program.Quantity,
+                    Agent = program.Agent,
+                    TotalMeter = program.TotalMeter,
+                    Sticker = program.Sticker,
                     Remarks = program.Remarks,
                     Round = program.Round,
                     Rate = program.Rate,
@@ -267,6 +276,9 @@ namespace Inventory.Web.Controllers
                     Fold = model.Fold,
                     Finishing = model.Finishing,
                     Quantity = model.Quantity,
+                    Agent = model.Agent,
+                    TotalMeter = model.TotalMeter,
+                    Sticker = model.Sticker,
                     Remarks = model.Remarks,
                     Round = model.Round,
                     Rate = model.Rate,
@@ -306,6 +318,9 @@ namespace Inventory.Web.Controllers
                 program.Fold = model.Fold;
                 program.Finishing = model.Finishing;
                 program.Quantity = model.Quantity;
+                program.Agent = model.Agent;
+                program.TotalMeter = model.TotalMeter;
+                program.Sticker = model.Sticker;
                 program.Remarks = model.Remarks;
                 program.Round = model.Round;
                 program.Rate = model.Rate;
@@ -376,6 +391,9 @@ namespace Inventory.Web.Controllers
                     Fold = x.Fold,
                     Finishing = x.Finishing,
                     Quantity = x.Quantity,
+                    Agent = x.Agent,
+                    TotalMeter = x.TotalMeter,
+                    Sticker = x.Sticker,
                     Remarks = x.Remarks,
                     Round = x.Round,
                     Rate = x.Rate,
