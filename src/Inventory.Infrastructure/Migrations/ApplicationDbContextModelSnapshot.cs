@@ -22,6 +22,64 @@ namespace Inventory.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Inventory.Domain.Entities.B2BUser", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PartyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("ShowCatalogue")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShowPrices")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShowStock")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("PartyId");
+
+                    b.ToTable("B2BUsers");
+                });
+
             modelBuilder.Entity("Inventory.Domain.Entities.Catalogue", b =>
                 {
                     b.Property<int>("Id")
@@ -51,6 +109,9 @@ namespace Inventory.Infrastructure.Migrations
 
                     b.Property<string>("Remark")
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("RestockDate")
+                        .HasColumnType("date");
 
                     b.HasKey("Id");
 
@@ -159,7 +220,8 @@ namespace Inventory.Infrastructure.Migrations
 
                     b.HasKey("DesignMatchingId");
 
-                    b.HasIndex("DesignPlateId");
+                    b.HasIndex("DesignPlateId", "MatchingNo")
+                        .IsUnique();
 
                     b.ToTable("DesignMatchings");
                 });
@@ -178,8 +240,8 @@ namespace Inventory.Infrastructure.Migrations
                     b.Property<string>("PlateName")
                         .HasColumnType("text");
 
-                    b.Property<string>("PlateNo")
-                        .HasColumnType("text");
+                    b.Property<int>("PlateNo")
+                        .HasColumnType("integer");
 
                     b.HasKey("DesignPlateId");
 
@@ -219,9 +281,6 @@ namespace Inventory.Infrastructure.Migrations
 
                     b.Property<decimal?>("Price")
                         .HasColumnType("numeric");
-
-                    b.Property<int?>("Qty")
-                        .HasColumnType("integer");
 
                     b.Property<string>("Remark")
                         .HasColumnType("text");
@@ -285,6 +344,9 @@ namespace Inventory.Infrastructure.Migrations
 
                     b.Property<string>("City")
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("PartyName")
                         .IsRequired()
@@ -627,6 +689,15 @@ namespace Inventory.Infrastructure.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.B2BUser", b =>
+                {
+                    b.HasOne("Inventory.Domain.Entities.Party", "Party")
+                        .WithMany()
+                        .HasForeignKey("PartyId");
+
+                    b.Navigation("Party");
                 });
 
             modelBuilder.Entity("Inventory.Domain.Entities.Design", b =>

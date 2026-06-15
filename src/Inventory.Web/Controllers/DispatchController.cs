@@ -49,8 +49,8 @@ public class DispatchController : Controller
             ("date",   "asc")  => query.OrderBy(x => x.Date).ThenBy(x => x.Id),
             ("status", "asc")  => query.OrderBy(x => x.Status),
             ("status", _)      => query.OrderByDescending(x => x.Status),
-            ("qty",    "asc")  => query.OrderBy(x => x.Qty),
-            ("qty",    _)      => query.OrderByDescending(x => x.Qty),
+            ("bale",   "asc")  => query.OrderBy(x => x.Bale),
+            ("bale",   _)      => query.OrderByDescending(x => x.Bale),
             _                  => query.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id),
         };
 
@@ -101,7 +101,7 @@ public class DispatchController : Controller
     }
 
     [RequirePermission(AppModules.Dispatch, "View")]
-    public async Task<IActionResult> AddDispatch(string? date)
+    public async Task<IActionResult> AddDispatch(string? date, int? editId)
     {
         var target  = DateOnly.TryParse(date, out var d) ? d : DateOnly.FromDateTime(DateTime.Today);
         var entries = await _db.DispatchEntries
@@ -110,6 +110,7 @@ public class DispatchController : Controller
             .ToListAsync();
 
         ViewBag.TargetDate = target.ToString("yyyy-MM-dd");
+        ViewBag.EditId = editId;
 
         ViewBag.CatalogueList = await _db.Catalogues
             .Where(x => !x.IsDeleted)
@@ -169,7 +170,6 @@ public class DispatchController : Controller
                 entry.Station = model.Station;
                 entry.Bale = model.Bale;
                 entry.Remark = model.Remark;
-                entry.Qty = model.Qty;
                 entry.BaleNo = model.BaleNo;
                 entry.Price = model.Price;
                 entry.Status = model.Status;
@@ -185,6 +185,17 @@ public class DispatchController : Controller
     }
 
     [HttpPost]
+    [RequirePermission(AppModules.Dispatch, "Edit")]
+    public async Task<IActionResult> PatchStatus([FromBody] PatchStatusRequest req)
+    {
+        var entry = await _db.DispatchEntries.FindAsync(req.Id);
+        if (entry == null) return Json(new { success = false, error = "Record not found." });
+        entry.Status = req.Status;
+        await _db.SaveChangesAsync();
+        return Json(new { success = true });
+    }
+
+    [HttpPost]
     [RequirePermission(AppModules.Dispatch, "Delete")]
     public async Task<IActionResult> DeleteRow([FromBody] int id)
     {
@@ -196,3 +207,5 @@ public class DispatchController : Controller
         return Json(new { success = true });
     }
 }
+
+public record PatchStatusRequest(int Id, string Status);

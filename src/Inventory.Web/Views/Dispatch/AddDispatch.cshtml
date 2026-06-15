@@ -18,11 +18,6 @@
         string.Join("", foldList.Select(f =>
             $"<option value=\"{System.Net.WebUtility.HtmlEncode(f)}\">{System.Net.WebUtility.HtmlEncode(f)}</option>"));
 
-    var cataloguePricesJson = "{" +
-        string.Join(",", catalogueList.Select(c =>
-            $"{c.Id}:{c.Price?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"}")) +
-        "}";
-
     var catalogueFoldsJson = "{" +
         string.Join(",", catalogueList
             .Where(c => c.Fold != null)
@@ -68,10 +63,11 @@
     <table id="dispatchTable" class="table table-bordered table-sm mb-0">
         <thead>
             <tr>
+                <th style="width:88px;">Action</th>
                 <th>Date</th><th>Catalogue</th><th>Fold</th><th>Agent</th>
                 <th>To Party</th><th>From</th><th>Transport</th><th>Station</th>
-                <th>Bale</th><th>Remark</th><th>Qty</th><th>Bale No.</th>
-                <th>Price</th><th>Status</th><th style="min-width:95px;">Action</th>
+                <th>Bale</th><th>Remark</th><th>Bale No.</th>
+                <th>Price</th><th>Status</th>
             </tr>
         </thead>
         <tbody id="dispatchBody">
@@ -82,6 +78,11 @@
                     data-fold="@e.Fold"
                     data-toparty="@e.ToPartyId"
                     data-status="@e.Status">
+                    <td class="text-center">
+                        <button class="btn btn-success btn-sm p-1 lh-1 btn-save" style="display:none;" title="Save"><i class="bi bi-check-lg"></i></button>
+                        <button class="btn btn-warning btn-sm p-1 lh-1 btn-edit" title="Edit"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-danger  btn-sm p-1 lh-1 btn-delete" title="Delete"><i class="bi bi-trash"></i></button>
+                    </td>
                     <td><input type="date"   class="form-control form-control-sm" value="@e.Date.ToString("yyyy-MM-dd")" disabled /></td>
                     <td>
                         <select class="form-select form-select-sm sel-catalogue" disabled>
@@ -107,7 +108,6 @@
                     <td><input type="text"   class="form-control form-control-sm"                     value="@e.Station"   disabled /></td>
                     <td><input type="number" class="form-control form-control-sm"                     value="@e.Bale"      disabled /></td>
                     <td><input type="text"   class="form-control form-control-sm"                     value="@e.Remark"    disabled /></td>
-                    <td><input type="number" class="form-control form-control-sm"                     value="@e.Qty"       disabled /></td>
                     <td><input type="text"   class="form-control form-control-sm"                     value="@e.BaleNo"    disabled /></td>
                     <td><input type="number" step="0.01" class="form-control form-control-sm inp-price" value="@e.Price"   disabled /></td>
                     <td>
@@ -116,11 +116,6 @@
                             <option value="Pending">Pending</option>
                             <option value="Cancelled">Cancelled</option>
                         </select>
-                    </td>
-                    <td class="text-center">
-                        <button class="btn btn-success btn-sm px-2 py-0 btn-save" style="display:none;">Save</button>
-                        <button class="btn btn-warning btn-sm px-2 py-0 btn-edit">Edit</button>
-                        <button class="btn btn-danger  btn-sm px-2 py-0 btn-delete">Del</button>
                     </td>
                 </tr>
             }
@@ -138,11 +133,11 @@
 
 @section Scripts {
 <script>
-    const cataloguePrices  = @Html.Raw(cataloguePricesJson);
     const catalogueFolds   = @Html.Raw(catalogueFoldsJson);
     const catalogueOptions = `@Html.Raw(catalogueOptionsHtml)`;
     const foldOptions      = `@Html.Raw(foldOptionsHtml)`;
     const partyOptions     = `@Html.Raw(partyOptionsHtml)`;
+    const editId           = @(ViewBag.EditId ?? 0);
 
     function applyStatusColor(sel) {
         sel.classList.remove('status-ok','status-pending','status-cancelled');
@@ -151,12 +146,9 @@
     }
 
     function bindCatalogueChange(row) {
-        const catSel   = row.querySelector('.sel-catalogue');
-        const priceInp = row.querySelector('.inp-price');
-        const foldSel  = row.querySelector('.sel-fold');
+        const catSel  = row.querySelector('.sel-catalogue');
+        const foldSel = row.querySelector('.sel-fold');
         catSel.addEventListener('change', () => {
-            const price = cataloguePrices[catSel.value];
-            if (price != null) priceInp.value = price;
             const fold = catalogueFolds[catSel.value];
             if (fold != null) foldSel.value = fold;
         });
@@ -178,17 +170,72 @@
         row.querySelector('.btn-save').addEventListener('click',   () => saveRow(row));
         row.querySelector('.btn-edit').addEventListener('click',   () => enterEdit(row));
         row.querySelector('.btn-delete').addEventListener('click', () => deleteRow(row));
+        const statusTd = statusSel.closest('td');
+        statusTd.style.cursor = 'pointer';
+        statusTd.title = 'Double-click to edit status';
+        statusTd.addEventListener('dblclick', () => enableStatusEdit(row));
+    }
+
+    function enableStatusEdit(row) {
+        if (row.querySelector('.btn-edit').style.display === 'none') return;
+        const statusSel = row.querySelector('.sel-status');
+        statusSel.disabled = false;
+        statusSel.focus();
+        let changed = false;
+        function onchange() {
+            changed = true;
+            statusSel.removeEventListener('change', onchange);
+            statusSel.removeEventListener('blur', onblur);
+            const id = parseInt(row.dataset.id);
+            if (id) patchStatus(row, statusSel.value);
+            else    saveRow(row, { addNewRow: false });
+        }
+        function onblur() {
+            if (!changed) {
+                statusSel.removeEventListener('change', onchange);
+                statusSel.disabled = true;
+            }
+        }
+        statusSel.addEventListener('change', onchange);
+        statusSel.addEventListener('blur', onblur);
+    }
+
+    async function patchStatus(row, newStatus) {
+        const res  = await fetch('/Dispatch/PatchStatus', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: parseInt(row.dataset.id), status: newStatus })
+        });
+        const json = await res.json();
+        if (json.success) {
+            row.dataset.status = newStatus;
+            row.querySelector('.sel-status').disabled = true;
+            row.classList.remove('status-ok', 'status-pending', 'status-cancelled');
+            const map = { Ok: 'status-ok', Pending: 'status-pending', Cancelled: 'status-cancelled' };
+            if (map[newStatus]) row.classList.add(map[newStatus]);
+        } else {
+            alert('Save failed: ' + (json.error ?? 'Unknown error'));
+            row.querySelector('.sel-status').value    = row.dataset.status || 'Pending';
+            row.querySelector('.sel-status').disabled = true;
+        }
     }
 
     function enterEdit(row) {
-        row.querySelectorAll('input, select').forEach(el => el.disabled = false);
+        row.querySelectorAll('input, select').forEach(el => {
+            el.disabled = false;
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); saveRow(row); }
+            });
+        });
         row.querySelector('.btn-edit').style.display = 'none';
         row.querySelector('.btn-save').style.display = '';
+        const statusTd = row.querySelector('.sel-status').closest('td');
+        statusTd.style.cursor = 'default'; statusTd.title = '';
     }
 
     function getRowData(row) {
         const cells = row.querySelectorAll('input, select');
-        const [date, catalogue, fold, agent, toParty, from, transport, station, bale, remark, qty, baleNo, price, status] = cells;
+        const [date, catalogue, fold, agent, toParty, from, transport, station, bale, remark, baleNo, price, status] = cells;
         return {
             id:          parseInt(row.dataset.id) || 0,
             date:        date.value || null,
@@ -201,14 +248,13 @@
             station:     station.value   || null,
             bale:        bale.value   !== '' ? parseInt(bale.value)    : null,
             remark:      remark.value    || null,
-            qty:         qty.value    !== '' ? parseInt(qty.value)     : null,
             baleNo:      baleNo.value    || null,
             price:       price.value  !== '' ? parseFloat(price.value) : null,
             status:      status.value
         };
     }
 
-    async function saveRow(row) {
+    async function saveRow(row, { addNewRow = true } = {}) {
         const data = getRowData(row);
         const btn  = row.querySelector('.btn-save');
         btn.disabled = true; btn.textContent = '...';
@@ -225,8 +271,18 @@
                 row.querySelector('.btn-save').style.display   = 'none';
                 row.querySelector('.btn-edit').style.display   = '';
                 row.querySelector('.btn-delete').style.display = '';
+                const statusTd = row.querySelector('.sel-status').closest('td');
+                statusTd.style.cursor = 'pointer'; statusTd.title = 'Double-click to change status';
+                row.classList.remove('status-ok', 'status-pending', 'status-cancelled');
+                const statusMap = { Ok: 'status-ok', Pending: 'status-pending', Cancelled: 'status-cancelled' };
+                if (statusMap[data.status]) row.classList.add(statusMap[data.status]);
                 row.classList.add('row-saved');
                 setTimeout(() => row.classList.remove('row-saved'), 700);
+                if (addNewRow) {
+                    const newRow = createNewRow();
+                    document.getElementById('dispatchBody').prepend(newRow);
+                    newRow.querySelector('input[type="date"]').focus();
+                }
             } else {
                 alert('Save failed: ' + (json.error ?? 'Unknown error'));
             }
@@ -255,29 +311,28 @@
         tr.dataset.id = '0';
         const today = new Date().toISOString().slice(0, 10);
         tr.innerHTML = `
+            <td class="text-center">
+                <button class="btn btn-success btn-sm p-1 lh-1 btn-save" title="Save"><i class="bi bi-check-lg"></i></button>
+                <button class="btn btn-warning btn-sm p-1 lh-1 btn-edit" style="display:none;" title="Edit"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-danger  btn-sm p-1 lh-1 btn-delete" style="display:none;" title="Delete"><i class="bi bi-trash"></i></button>
+            </td>
             <td><input type="date"   class="form-control form-control-sm" value="${today}" /></td>
             <td><select class="form-select form-select-sm sel-catalogue">${catalogueOptions}</select></td>
             <td><select class="form-select form-select-sm sel-fold">${foldOptions}</select></td>
             <td><input type="text"   class="form-control form-control-sm" list="agentList" /></td>
             <td><select class="form-select form-select-sm sel-toparty">${partyOptions}</select></td>
-            <td><input type="text"   class="form-control form-control-sm" value="SPI" /></td>
+            <td><input type="text"   class="form-control form-control-sm" /></td>
             <td><input type="text"   class="form-control form-control-sm" list="transportList" /></td>
             <td><input type="text"   class="form-control form-control-sm" /></td>
             <td><input type="number" class="form-control form-control-sm" /></td>
             <td><input type="text"   class="form-control form-control-sm" /></td>
-            <td><input type="number" class="form-control form-control-sm" /></td>
             <td><input type="text"   class="form-control form-control-sm" /></td>
             <td><input type="number" step="0.01" class="form-control form-control-sm inp-price" /></td>
             <td><select class="form-select form-select-sm status-select sel-status">
                     <option value="Ok">Ok</option>
                     <option value="Pending" selected>Pending</option>
                     <option value="Cancelled">Cancelled</option>
-                </select></td>
-            <td class="text-center">
-                <button class="btn btn-success btn-sm px-2 py-0 btn-save">Save</button>
-                <button class="btn btn-warning btn-sm px-2 py-0 btn-edit" style="display:none;">Edit</button>
-                <button class="btn btn-danger  btn-sm px-2 py-0 btn-delete" style="display:none;">Del</button>
-            </td>`;
+                </select></td>`;
         const statusSel = tr.querySelector('.sel-status');
         applyStatusColor(statusSel);
         statusSel.addEventListener('change', () => applyStatusColor(statusSel));
@@ -285,6 +340,11 @@
         tr.querySelector('.btn-save').addEventListener('click',   () => saveRow(tr));
         tr.querySelector('.btn-edit').addEventListener('click',   () => enterEdit(tr));
         tr.querySelector('.btn-delete').addEventListener('click', () => deleteRow(tr));
+        tr.querySelectorAll('input, select').forEach(el => {
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); saveRow(tr); }
+            });
+        });
         return tr;
     }
 
@@ -294,6 +354,19 @@
         row.querySelector('input[type="date"]').focus();
     });
 
-    document.getElementById('dispatchBody').querySelectorAll('tr').forEach(bindRow);
+    document.getElementById('dispatchBody').querySelectorAll('tr').forEach(row => {
+        bindRow(row);
+        if (editId && parseInt(row.dataset.id) === editId) {
+            enterEdit(row);
+            row.scrollIntoView({ block: 'center' });
+        }
+    });
+
+    // Auto-add a blank row on page load so the user can start entering immediately
+    if (!editId) {
+        const row = createNewRow();
+        document.getElementById('dispatchBody').prepend(row);
+        row.querySelector('input[type="date"]').focus();
+    }
 </script>
 }

@@ -10,6 +10,7 @@ using System.IO;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 [Authorize]
 public class CatalogueController : Controller
@@ -41,6 +42,9 @@ public class CatalogueController : Controller
                     .Sum(t => t.TransactionType == TransactionType.Stock
                             ? t.Quantity
                             : -t.Quantity)
+                    - _db.DispatchEntries
+                        .Where(d => d.CatalogueId == c.Id && (d.Status == "Ok" || d.Status == "Pending"))
+                        .Sum(d => (int?)d.Bale ?? 0)
             });
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -73,10 +77,15 @@ public class CatalogueController : Controller
     {
         ViewBag.Action = "Create";
 
+        var categories = await _db.Categories.AsNoTracking().OrderBy(c => c.SortOrder).ToListAsync();
+        ViewBag.CategoryList = new SelectList(categories, "CategoryId", "Name");
+
         if (id != null)
         {
             ViewBag.Action = "Edit";
-            var item = await _db.Catalogues.FindAsync(id);
+            var item = await _db.Catalogues
+                .Include(c => c.CatalogueCategories)
+                .FirstOrDefaultAsync(c => c.Id == id);
 
             if (item == null)
                 return NotFound();
@@ -93,7 +102,7 @@ public class CatalogueController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission(AppModules.Catalogue, "Edit")]
-    public async Task<IActionResult> Save(Catalogue model, IFormFile? photo, IFormFile? pdf)
+    public async Task<IActionResult> Save(Catalogue model, IFormFile? photo, IFormFile? pdf, List<int>? SelectedCategoryIds)
     {
         if (!ModelState.IsValid)
             return View("Edit", model);
@@ -141,6 +150,7 @@ public class CatalogueController : Controller
             item.Fold = model.Fold;
             item.Price = model.Price;
             item.Remark = model.Remark;
+            item.RestockDate = model.RestockDate;
 
             if (!string.IsNullOrEmpty(model.PhotoFileName))
                 item.PhotoFileName = model.PhotoFileName;
@@ -152,6 +162,24 @@ public class CatalogueController : Controller
         }
 
         await _db.SaveChangesAsync();
+
+        // update catalogue-category join
+        var catalogueId = model.Id == 0 ? model.Id : model.Id; // after save, model.Id should be populated for new entries
+        var existing = await _db.CatalogueCategories.Where(cc => cc.CatalogueId == model.Id).ToListAsync();
+        var selected = (SelectedCategoryIds ?? new List<int>()).ToHashSet();
+
+        var toRemove = existing.Where(e => !selected.Contains(e.CategoryId)).ToList();
+        if (toRemove.Any()) _db.CatalogueCategories.RemoveRange(toRemove);
+
+        var existingIds = existing.Select(e => e.CategoryId).ToHashSet();
+        var toAdd = selected.Where(id => !existingIds.Contains(id)).Select(id => new CatalogueCategory { CatalogueId = model.Id, CategoryId = id }).ToList();
+        if (toAdd.Any()) await _db.CatalogueCategories.AddRangeAsync(toAdd);
+
+        await _db.SaveChangesAsync();
+
+        if (model.Price == null)
+            TempData["PriceWarning"] = "No price set — this item will show 'Price on Request' to mobile app users.";
+
         return RedirectToAction(nameof(Index));
     }
     #endregion
@@ -226,6 +254,8 @@ public class CatalogueController : Controller
         await _db.SaveChangesAsync();
 
         TempData["Success"] = "Product created successfully.";
+        if (model.Price == null)
+            TempData["PriceWarning"] = "No price set — this item will show 'Price on Request' to mobile app users.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -257,6 +287,7 @@ public class CatalogueController : Controller
         // update scalar properties
         item.Name = model.Name;
         item.Remark = model.Remark;
+        item.RestockDate = model.RestockDate;
 
         if (photo != null && photo.Length > 0)
         {
@@ -290,6 +321,8 @@ public class CatalogueController : Controller
         await _db.SaveChangesAsync();
 
         TempData["Success"] = "Product updated successfully.";
+        if (model.Price == null)
+            TempData["PriceWarning"] = "No price set — this item will show 'Price on Request' to mobile app users.";
         return RedirectToAction(nameof(Index));
     }
 
